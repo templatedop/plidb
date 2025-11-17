@@ -1,0 +1,1097 @@
+openapi: 3.0.3
+info:
+  title: Postal Life Insurance - Approval Module APIs
+  description: APIs for approval in Postal Life Insurance
+  version: 1.0.0
+  contact:
+    name: India Post PLI Team
+    email: pli-support@indiapost.gov.in
+
+servers:
+  - url: https://api.dop-pli.gov.in/nbf
+    description: Production server
+
+tags:
+  - name: Approval
+    
+# In approval login all pages are same as in the qc just few endpoint is added for approval
+paths:
+  /quality-check/application/{applicationId}/certify:
+   get:
+    tags:
+      - Quality Check
+    summary: Certify proposal quality
+    description: Certify proposal as quality checked in qanbfadmin.application table - Section 6.3
+    parameters:
+      - name: applicationId
+        in: path
+        required: true
+        description: Application ID
+        schema:
+          type: string
+          example: "APL20251022001"
+    responses:
+      '200':
+        description: Proposal quality certified
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # Information furnished in the application are verified
+                information_verified:
+                  type: boolean
+                  example: true
+                # Signature of the proposer/spouse verified
+                signature_verified:
+                  type: boolean
+                  example: true
+                # All the relevant documents received with application
+                documents_received:
+                  type: boolean
+                  example: true
+                # If quality accepted selected then other 3 options disabled
+                quality_accepted:
+                  type: boolean
+                  example: true
+                quality_redirected:
+                  type: boolean
+                  example: false
+                proposal_rejected:
+                  type: boolean
+                  example: false
+                missing_documents:
+                  type: boolean
+                  example: false
+                quality_checkers_comment:
+                  type: string
+                  example: "CERTIFIED"
+                # Verified by
+                name:
+                  type: string
+                  example: "Ram"
+                designation:
+                  type: string
+                  example: "AD"
+                date:
+                  type: string
+                  format: date
+                  example: "2025-11-07"
+
+                  
+       
+  /view-document:
+    get:
+      summary: Get View Document Options
+      description: Get View Document dropdown for proposal details page
+      tags:
+        - Quality Check
+      
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  example:
+                    - age_proof
+                    - identiy_proof
+                    - address_proof
+                    - declaration_of_proponent/spouse
+                    - medical_examiner's_certificate
+                    - certificate_by_do/fo(pli)/agent
+                    - certificate_by_immediate_supervisor
+                    - additional_premium_required
+                    - declaration_of_spouse
+                    - huf_addendum_form
+                    - pan(huf)_or_copy_of_itr(huf)
+                    - aadhar(karta)
+                    - income_proof_of_hua
+                    - mwpa_addendum
+                    - trust_deeds
+                    - others
+
+ 
+  /proposals/{proposalNumber}/adddress:
+   get:
+    summary: insert or update insured address
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - salutation
+                - first_name
+                - gender
+                - marital_status
+                - fathers/mothers_name
+                - spouse_name
+                - date_Of_birth
+                - age_proof
+                - nationality
+              properties:
+      # communcation address
+               address:
+                type: string
+                description: Maps to ADDRESS_LINE1 in ALPHAADDRESS table, required field
+               address1:
+                type: string
+                description: Maps to ADDRESS_LINE2 in ALPHAADDRESS table
+               village/locality:
+                  type: string
+                  description: Maps to VILLAGE in ALPHAADDRESS table
+               city:
+                  type: string
+                  description: Maps to CITY in ALPHAADDRESS table
+               state:
+                  type: string
+                  description: Maps to STATE in ALPHAADDRESS table, required field
+               pincode:
+                 type: string
+                 description: Maps to PIN_CODE in ALPHAADDRESS table, required field
+               post_office:
+                 type: string
+                 description: Maps to POST_OFFICE in ALPHAADDRESS table, required field
+               taluka/district:
+                 type: string
+                 description: Maps to TALUK in ALPHAADDRESS table
+               country:
+                 type: string
+                 default: "INDIA"
+                 description: Maps to COUNTRY in ALPHAADDRESS table, required field
+        # permenant address
+               permanant_address:
+                 type: string
+                 description: Maps to ADDRESS_LINE1 in ALPHAADDRESS table, required field
+               permanant_address1:
+                 type: string
+                 description: Maps to ADDRESS_LINE2 in ALPHAADDRESS table
+               permanant_village/locality:
+                type: string
+                description: Maps to VILLAGE in ALPHAADDRESS table
+               permanant_city:
+                 type: string
+                 description: Maps to CITY in ALPHAADDRESS table
+               permanant_state:
+                 type: string
+                 description: Maps to STATE in ALPHAADDRESS table, required field
+               permanant_pincode:
+                 type: string
+                 description: Maps to PIN_CODE in ALPHAADDRESS table, required field
+               permanant_taluka/district:
+                 type: string
+                 description: Maps to TALUK in ALPHAADDRESS table
+               permanant_country:
+                 type: string
+                 default: "INDIA"
+                 description: Maps to COUNTRY in ALPHAADDRESS table, required field
+               permenant_post_Office:
+                 type: string
+                 description: Maps to POST_OFFICE in ALPHAADDRESS table, required field
+
+    ##################################################
+  # Insured Address page.no.62
+  ##################################################
+  /proposals{proposalNumber}/insured:
+   get:
+    summary: get insured details
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                salutation:
+                  type: string
+                  enum: [Mr, Mrs, Ms, Dr]
+                  description: Maps to SALUTATION in ALPHANAME table
+                first_name:
+                  type: string
+                  description: Maps to FIRST_NAME in ALPHANAME table (required field)
+                middle_name:
+                  type: string
+                  description: Maps to MIDDLE_NAME in ALPHANAME table
+                last_name:
+                  type: string
+                  description: Maps to LAST_NAME in ALPHANAME table
+                gender:
+                  type: string
+                  enum: [Male, Female, Other]
+                  description: Maps to GENDER in ALPHANAME table (required field)
+                marital_status:
+                  type: string
+                  enum: [Single, Married, Divorced, Widowed]
+                  description: Maps to MARITAL_STATUS in ALPHANAME table (required field)
+                father_or_mother_name:
+                  type: string
+                  description: Maps to FATHERS_NAME in ALPHANAME table (required field)
+                date_of_birth:
+                  type: string
+                  format: date
+                  description: Maps to DATE_OF_BIRTH in ALPHANAME table (required field)
+                age_proof_type:
+                  type: string
+                  description: Maps to AGE_PROOF_TYPE in ALPHANAME table (required field)
+                  example: "passport"
+                aadhar_id:
+                  type: string
+                  description: Maps to AADHAR_ID in ALPHANAME table (optional, advisable to update)
+                  example: "1234566789"
+                pan_number:
+                  type: string
+                  description: Maps to PAN_NUMBER in ALPHANAME table
+                  example: "ENIPK1234G"
+                nationality:
+                  type: string
+                  description: Maps to NATIONALITY in ALPHANAME table (required field)
+                  example: "Indian"
+                spouse_name:
+                  type: string
+                  description: Maps to SPOUSE_NAME in ALPHANAME table
+      
+  ##################################################
+  # page.no.65 insured phone details
+  ##################################################
+  /proposals{proposalNumber}/contacts:
+   get:
+    summary: Insert or Update contact details of insured
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # contact details
+                type:
+                 type: string
+                 enum: [resident, office, mobile]
+                 description: Maps to PHONE_TYPE in ALPHAPHONE table
+                mobile_number:
+                 type: string
+                 description: Maps to MOBILE_NUMBER in ALPHAPHONE table
+                email:
+                 type: string
+                 format: email
+                 description: Maps to EMAIL_ADDRESS in ALPHAPHONE table
+        
+  ##################################################
+  # Employement details Page.no.70
+  ##################################################
+  /proposals/{proposalNumber}/employement:
+   get:
+    summary: Update employment details
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - occupation
+                - organization
+                - designation
+                - date_Of_entry_in_service
+                - qualification
+                - address
+                - city
+                - country
+                - state
+                - pincode
+              properties:
+              # emplpoyement details
+                occupation:
+                  type: string
+                  description: Maps to OCCUPATION in ALPHAEMP table, required field
+                ddo/pao/cda code:
+                  type: string
+                  description: Maps to OCCUPATION in ALPHAEMP table, required fiel
+                organization:
+                  type: string
+                  description: Maps to ORGANIZATION in ALPHAEMP table, required field
+                designation/professional:
+                  type: string
+                  description: Maps to DESIGNATION in ALPHAEMP table, required field
+                date_Of_entry_in_service:
+                  type: string
+                  format: date
+                  description: Maps to DATE_OF_ENTRY in ALPHAEMP table, required field
+                monthly_income:
+                  type: string
+                  enum: [1-11999 12000-14999 15000-24999 25000-49999 50000and above]
+                  description: Maps to DATE_OF_ENTRY in ALPHAEMP table, require
+                pan_number:
+                  type: string
+                  description: Maps to PAN_NUMBER in ALPHAEMP table
+                proof_Of_employement:
+                  type: string
+                  description: Maps to DDO_CODE in ALPHAEMP table, required field
+        
+                address:
+                  type: string
+                  description: Maps to ADDRESS in ALPHAEMP table, required field
+                address1:
+                  type: string
+                  description: Maps to ADDRESS1 in ALPHAEMP table, required field
+                city:
+                  type: string
+                  description: Maps to CITY in ALPHAEMP table, required field
+                state:
+                  type: string
+                  description: Maps to STATE in ALPHAEMP table, required field
+                country:
+                  type: string
+                  description: Maps to CITY in ALPHAEMP table, required field
+                pincode:
+                  type: string
+                  description: Maps to PINCODE in ALPHAEMP table, required field
+                mobile_number:
+                  type: string
+                  description: Maps to OFFICIAL PHONE NUMBER in ALPHAEMP table, required field
+                email_id:
+                 type: string
+                 description: Maps to OOFICIAL EMAIL ID in ALPHAEMP table, required field
+        # educatiional detail
+                qualification:
+                  type: string
+                  enum: [postgraduate graduate diploma se.sec.educational highSchool middleClass primary_education illiterate other]
+                  description: Maps to QUALIFICATION in ALPHAEMP table, required field
+                
+        
+  ##################################################
+  #  Policy information Page.no.74
+  ##################################################
+  /proposals/{proposalNumber}/policy_information:
+   get:
+    summary: Insert or Update policy details
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+               - application_declaration_date
+               - date_Of_acceptance
+               - application_receiptDate
+               - date_of_commencement
+               - issue_post_office
+               - policy_taken_under
+              properties:
+      # policy information
+                application_declaration_date:
+                  type: string
+                  format: date
+                  description: Maps to DECLARATION_DATE in POLICY table, required field
+                date_Of_acceptance:
+                  type: string
+                  format: date
+                  description: Maps to ISSUE_DATE in POLICY table, required field
+                date_of_commencement:
+                  type: string
+                  format: date
+                  description: Maps to ISSUE_DATE in POLICY table, required field
+                application_receipt_date:
+                  type: string
+                  format: date
+                  description: Maps to RECEIPT_DATE in POLICY table, required field
+                issue_post_office:
+                  type: string
+                  description: Maps to ISSUE_BRANCH in POLICY table, required fipld
+                policy_taken_under:
+                  type: string
+                  enum: [HUF, MWPA, Other]
+                  description: Maps to POLICY_UNDER in POLICY table, required field
+
+  ##################################################
+  # Nomination information Page.no.77
+  ##################################################
+  /proposals/{proposalNumber}/Nomination:
+   get:
+    summary: Enter or update nomination information
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+      # Nominee details
+                Name:
+                  type: string
+                relationship:
+                  type: string
+                  example: "Brother"
+                date_Of_birth:
+                  type: string
+                  format: date
+                  example: 29-08-1999
+                is_minor:
+                  type: boolean
+                  example: true
+                percentage:
+                  type: integer
+                  example: 100
+        
+
+  /proposal/{proposalNumber}/additional_policy_details:
+   get:
+    tags: 
+      - Proposals
+    summary: Enter or update additional policy information
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                policy_number:
+                  type: string
+                  example: "EA876765654"
+                policy_type:
+                  type: string
+                  example: "EA"
+                pli_rpli:
+                  type: string
+                  example: "PLI"
+                sum_assured:
+                  type: integer
+                  example: 50000
+                insurer:
+                  type: string
+                  example: "hgufy"
+                maturity_date:
+                  type: string
+                  format: date
+                  example: "2026-01-01"
+                premium_ceasing_date:
+                  type: string
+                  format: date
+                  example: "2026-01-01"
+                policy_term_end_date:
+                  type: string
+                  format: date
+                  example: "2026-01-01"
+                policy_status:
+                  type: string
+                  example: "Active"
+
+
+  ##################################################
+  # Entering Proposer details page Page.no.67
+  ##################################################
+  /proposals/{proposalNumber}/proposer_details:
+   get:
+    summary:  Enter or update proposer details
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+              # proposer details
+                Name:
+                  type: string
+                relationship:
+                  type: string
+                  example: "Brother"
+                date_Of_birth:
+                  type: string
+                  format: date
+                  example: 29-08-1999
+                is_minor:
+                  type: boolean
+                  example: true
+                percentage:
+                  type: integer
+                  example: 100
+       
+
+    ##################################################
+  # Base Coverage Page.no.81
+  ##################################################
+  /proposals/{proposalNumber}/base-coverage:
+   get:
+    summary:  Get base coverage details
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+      # Base coverage
+                policy_type:
+                  type: string
+                  example: santosh
+                ageAt_maturity:
+                  type: integer
+                  description: Age at maturity
+                  example: 58
+                policy_term:
+                   type: integer
+                   example: 26
+                sum_assured:
+                   type: integer
+                   example: 10000
+                coverage_age:
+                  type: integer
+                  example: 31
+                medical:
+                   type: boolean
+
+    ##################################################
+  # Good Order status Page.no.101
+  ##################################################
+  /proposals{proposalNumber}/good_order_requirement:
+   get:
+    summary: Update good order status
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - severity
+                - goodorder_status
+                - details
+              properties:
+                severity:
+                  type: string
+                  example: "High"
+                goodorder_status:
+                  type: string
+                  example: "NIGO"
+                details:
+                  type: string
+                  example: "Good order status updated successfully"
+
+        
+
+    ##################################################
+  # Premium information Page.no.87
+  ##################################################
+  /proposals{proposalNumber}/premium_information:
+   get:
+    summary:  Update premium information
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - premium_PaymentMethod
+                - premium_PaymentFrequency
+                - subsequent_PremiumPaymentMode
+              properties:
+        # premiumInformation
+                annual_premium_equivalent:
+                  type: number
+                  format: double
+                  description: Maps to FIRST_YEAR_PREM in PAYMENT_MASTER table
+                  example: 500
+                initial_premium:
+                  type: number
+                  format: double
+                  description: Maps to INITIAL_PREMIUM in PAYMENT_MASTER table
+                  example: 500
+                additional_premium:
+                  type: number
+                  format: double
+                  description: Maps to ADDITIONAL_PREM in PAYMENT_MASTER table
+                  example: 1000
+                premium_payment_method:
+                  type: string
+                  enum: [Cash, Cheque, Demand_Draft, Credit_Card, Debit_Card, Direct_Salary_Debit, Direct_Debit, Online_Payment]
+                  description: Maps to PAYMENT_METHOD in PAYMENT_MASTER table, compulsory
+                  example: cash
+                subsequent_premium_paymentMode:
+                   type: string
+                   enum: [Cash Cheque/DemandDraft DirectSalaryDebit]
+                   description: Maps to ADDITIONAL_PAY_METHOD in PAYMENT_MASTER table
+                   example: cash
+              # plannedPayments
+                premium_Payment_frequency:
+                  type: string
+                  description: Maps to PREMIUM_PAYMENT_FREQUENCY in PAYMENT_MASTER table
+                  enum: [M,Q,H]
+                  example: Monthly
+                modal_premium(exclusive serviceTax/GST):
+                  type: number
+                  format: double
+                  description: Maps to MODAL_PREMIUM in PAYMENT_MASTER table
+                  example: 100
+                premium_payable:
+                  type: number
+                  example: 9000
+                short/excess_premium:
+                  type: number
+                  example: 100
+                modal_premium(inclusive serviceTax/GST):
+                  type: number 
+                  example: 9000
+        
+
+    ##################################################
+  # Agent details Page.no.92
+  ##################################################
+  /proposals/{proposalNumber}/agent:
+   get:
+    summary: Update agent details
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - agent_id
+              properties:
+                agent_id:
+                  type: string
+                  description: Maps to AGENT_ID in AGENT table (compulsory)
+                  example: "A111U7"
+                receives_correspondence:
+                  type: boolean
+                  description: Maps to RECEIVES_CORRESPONDENCE in APPLICATION table
+                  example: true
+                first_name:
+                  type: string
+                  description: Maps to FIRST_NAME in AGENT table
+                  example: "Sarath"
+                last_name:
+                  type: string
+                  description: Maps to LAST_NAME in AGENT table
+                  example: "Kumar"
+                opportunity_id:
+                  type: string
+                  description: Maps to PMACS_AGENT_ID in AGENT table
+                  example: "AGF345617"
+                salutation:
+                  type: string
+                  description: Maps to SALUTATION in AGENT table
+                  example: "Mr."
+                middle_name:
+                  type: string
+                  description: Maps to MIDDLE_NAME in AGENT table
+                  example: "R."
+                area_std_code:
+                  type: string
+                  description: Maps to AREA/STDCODE in AGENT table
+                  example: "0416"
+                mobile_number:
+                  type: string
+                  description: Maps to MOBILE_NUMBER in AGENT table
+                  example: "9952345718"
+                landline_number:
+                  type: string
+                  description: Maps to LANDLINE_NUMBER in AGENT table
+                  example: "0416-22345"
+                email_address:
+                  type: string
+                  description: Maps to EMAIL_ADDRESS in AGENT table
+                  example: "sarath@gmail.com"
+
+  #Mediacal Examiner endpoint
+  /proposals/{proposalNumber}/medical_examiner:
+   get:
+    summary:  Update medical examiner information
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+               - medical_ExaminerCode
+              properties:
+             # medicalexaminer
+                medical_examiner_code:
+                  type: string
+                medical_examiner_name:
+                  type: string
+        
+    ##################################################
+  # Medical information Page.no.95
+  ##################################################
+  /proposals/{proposalNumber}/medical_information:
+   get:
+    summary: Update medical information
+    tags:
+      - Proposals
+    security:
+      - bearerAuth: []
+    parameters:
+        - name: proposalNumber
+          in: path
+          required: true
+          schema:
+            type: string
+    responses:
+      '200':
+        description: Successful response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # insured medical information
+                soundhealth_present:
+                  type: boolean
+                  description: Are you in sound health at present?
+                other_suffering_description:
+                  type: string
+                  description: Have you ever suffered/suffering from any of the following?
+                heart_disorder:
+                  type: boolean
+                  description: High blood pressure, angina, heart attack, stroke or any other disorder of heart or circulation?
+                diabetes_or_liverproblem:
+                  type: boolean
+                  description: Diabetes, kidney or liver problem?
+                stomach_or_bowelgrowth:
+                  type: boolean
+                  description: Colitis or any other stomach, bowel or bladder growth?
+                respiratory_disorder:
+                  type: boolean
+                  description: Asthma, bronchitis, pneumonia, TB or any other respiratory or lung disorder?
+                ulcer_or_jaundice:
+                  type: boolean
+                  description: Ulcer, chronic diarrhea, hepatitis or jaundice?
+                blood_or_congenital_disorder:
+                  type: boolean
+                  description: Congenital disorder, anaemia, bleeding or blood disorder?
+                skin_or_lymph_disorder:
+                  type: boolean
+                  description: Disorder of skin or lymph glands?
+                mental_or_nervous_illness:
+                  type: boolean
+                  description: Mental or nervous illness (including depression) lasting for more than 3 months and/or requiring more than 10 consecutive days off work?
+                reproductive_or_prostate_disorder:
+                  type: boolean
+                  description: Reproductive organ or prostate disorder?
+                arthritis_or_bone_disorder:
+                  type: boolean
+                  description: Arthritis, gout or joint pain, muscle, bone fracture or disorder?
+                aids_or_hiv:
+                  type: boolean
+                  description: AIDS or AIDS-related complication or test indicating presence of HIV?
+                cancer_or_tumor:
+                  type: boolean
+                  description: Any form of cancer, tumor or growth?
+                other_illness_or_surgery:
+                  type: boolean
+                  description: Any other illness, surgery or injury?
+                physical_deformity:
+                  type: boolean
+                  description: Any physical deformity or handicap?
+                epilepsy:
+                  type: boolean
+                  description: Epilepsy — maps to PHYSICAL_DEFORMITY in CEMEDICALEXAMINER table (compulsory)
+                paralysis:
+                  type: boolean
+                  description: Paralysis — maps to OTHER_SERIOUS_DISEASE in CEMEDICALEXAMINER table (compulsory)
+                medical_leave_or_hospitalized:
+                  type: string
+                  description: Have you availed any kind of leave on medical grounds or been hospitalized during the last 3 years?
+                birth_defects:
+                  type: boolean
+                  description: Do you have any physical deformity or congenital birth defects?
+                medical_examination_date:
+                  type: string
+                  format: date
+                  example: '2025-10-30'
+                  description: Date of medical examination.
+                medical_reexamination_date:
+                  type: string
+                  format: date
+                  example: '2026-01-15'
+                  description: Date of medical re-examination.
+  /quality-check/application/{applicationId}/approval:
+    put:
+      tags: [Approval]
+      summary: Certify proposal quality
+      description: Certify proposal as quality checked in qanbfadmin.application table - Section 6.3
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          description: Application ID
+          schema:
+            type: string
+            example: "APL20251022001"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approve:
+                  type: boolean
+                  example: true
+                proposal_redirected:
+                  type: boolean
+                  example: false
+                reject:
+                  type: boolean
+                  example: false
+                # if click on missing document button then one table shows which have 4 parameters
+                missing_documents:
+                  type: boolean
+                  example: true
+                document_name:
+                  type: string
+                  description: this is the dropdown list get it from view document
+                  example: "Income Proof"
+                document_comments:
+                  type: string
+                  description: Comments about the missing document
+                  example: "Latest salary slip required"
+                documentrequest_date:
+                  type: string
+                  format: date
+                  description: Date when document was requested
+                  example: "07-11-2025"
+                status:
+                  type: string
+                  description: the details of this attribute received from GET status
+                  example: "PENDING"
+                approver's_comment:
+                  type: string
+                  example: "Approved"
+                
+
+      responses:
+        "200":
+          description: Proposal quality certified
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applicationId:
+                    type: string
+                  certificationStatus:
+                    type: string
+                  certifiedBy:
+                    type: string
+                  certificationDate:
+                    type: string
+                    format: date-time
+                  message:
+                    type: string
+                    example: "Proposal quality certified successfully"
+                  nextQueue:
+                    type: string
+                    example: "APPROVAL_QUEUE"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode:
+                    type: string
+                    example: "PENDING"
+                  message:
+                    type: string
+                    example: "Cannot approved "
+                  
+        
+        "404":
+          description: Application not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode:
+                    type: string
+                    example: "APPLICATION_NOT_FOUND"
+                  message:
+                    type: string
+                    example: "Application not found for certification"
+                  details:
+                    type: array
+                    items:
+                      type: object
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode:
+                    type: string
+                    example: "INTERNAL_ERROR"
+                  message:
+                    type: string
+                    example: "An internal server error occurred"
+                  referenceId:
+                    type: string
+                    example: "ERR-20251022-001"
+
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []

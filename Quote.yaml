@@ -1,0 +1,368 @@
+openapi: 3.0.3
+info:
+  title: NBF Quote & Indexing APIs
+  description: >
+    APIs for New Business Fulfillment (Quote and Indexing) modules in Postal Life Insurance system.
+    Each endpoint description includes the backend table and column mappings to VPAS schema.
+  version: 1.0.1
+servers:
+  - url: https://api.dop-pli.gov.in/nbf
+    description: Production server
+
+tags:
+  - name: NBF Quote
+    description: APIs for product selection and premium calculation
+  - name: NBF Indexing
+    description: APIs for application indexing and office hierarchy
+
+paths:
+  ##################################################
+  # NBF QUOTE - Dropdowns and Premium Calculation
+  ##################################################
+  /quote/products/{product_region}:
+    get:
+      tags: [NBF Quote]
+      summary: Get list of Product Types
+      description: >
+        Fetches all active product types from *qavpasadmin.product*.<br><br>
+        *Database Mapping:*  
+        • Table: qavpasadmin.product  
+        • Columns: product_type, product_name, status
+      parameters:
+        - name: product_region
+          in: path
+          required: true
+          description: Product type code (e.g., PLI, RPLI)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful fetch of product types
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    product_type:
+                      type: string
+                      example: WLA
+                    product_name:
+                      type: string
+                      example: Whole Life Assurance
+                    status:
+                      type: string
+                      example: ACTIVE
+
+  # /quote/products/{productType}/names:
+  #   get:
+  #     tags: [NBF Quote]
+  #     summary: Get Product Names for a given Product Type
+  #     description: >
+  #       Returns all products under a selected product type (e.g., Endowment Assurance under EA).  
+  #       **Database Mapping:**  
+  #       • Table: `qavpasadmin.product`  
+  #       • Columns: `product_type`, `product_id`, `product_name`, `product_desc`, `term_from`, `term_to`, `status`
+  #     parameters:
+  #       - name: productType
+  #         in: path
+  #         required: true
+  #         description: Product type code (e.g., WLA, EA, CWLA, AEA)
+  #         schema:
+  #           type: string
+  #     responses:
+  #       "200":
+  #         description: Successful fetch of product names for the given product type
+  #         content:
+  #           application/json:
+  #             schema:
+  #               type: array
+  #               items:
+  #                 type: object
+  #                 properties:
+  #                   productId:
+  #                     type: integer
+  #                     example: 1001
+  #                   productName:
+  #                     type: string
+  #                     example: Santosh - Endowment Assurance
+  #                   description:
+  #                     type: string
+  #                     example: "Traditional Endowment Assurance plan with maturity benefit."
+  #                   termRange:
+  #                     type: string
+  #                     example: "10–30 years"
+  #                   status:
+  #                     type: string
+  #                     example: ACTIVE
+
+  /quote/calculate:
+    post:
+      tags: [NBF Quote]
+      summary: Calculate premium for a selected product
+      description: >
+        Calculates premium grid based on product type, age, and sum assured.  
+        **Database Mapping:**  
+        • Table: `qavpasadmin.rtpremsel` – Columns: `product_type`, `age_at_entry`, `sum_assured`, `premium_rate`  
+        • Table: `qavpasadmin.prdmktinfoext` – Columns: `extensionid`, `rebate_value`  
+        **Logic:**  
+        Premium = (base_premium × (sum_assured / 5000)) − rebate_value
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, date_Of_birth, sum_assured, frequency,  ceasing_age, gender]
+              properties:
+                product_id:
+                  type: integer
+                  example: 100
+                date_Of_birth:
+                  type: string
+                  format: date
+                  example: 1985-07-21
+                sum_assured:
+                  type: number
+                  minimum: 10000
+                  maximum: 500000
+                  example: 20000
+                frequency:
+                  type: string
+                  enum: [M, Q, H, Y]
+                  example: M
+                age_proof_type:
+                  type: string
+                  example: Standard
+                gender:
+                  type: string
+                  enum: [M, F, O]
+                  example: M
+                ceasing_age:
+                  type: integer
+                  example: 50
+      responses:
+        "200":
+          description: Premium quote result grid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  policy_name:
+                    type: string
+                    example: "Santosh - Endowment Assurance"
+                  sum_assured:
+                    type: number
+                    example: 20000
+                  age_at_maturity:
+                    type: number
+                    example: 40
+                  premiums:
+                    type: object
+                    properties:
+                      monthly:
+                        type: number
+                        example: 115.0
+                      quarterly:
+                        type: number
+                        example: 344.0
+                      half_yearly:
+                        type: number
+                        example: 650.0
+                      yearly:
+                        type: number
+                        example: 1338.0
+                  rebate_applied:
+                    type: number
+                    example: 1.0
+                  age_proof:
+                    type: string
+                    example: "Standard"
+        "400":
+          description: Validation or calculation error
+
+  ##################################################
+  # NBF INDEXING - Dropdowns and Application Creation
+  ##################################################
+  /indexing/offices/circles:
+    get:
+      tags: [NBF Indexing]
+      summary: Get list of Circles
+      description: >
+        Fetches postal circles from **qaconfigadmin.office_hierarchy**.<br><br>
+        **Database Mapping:**  
+        • Table: `qaconfigadmin.office_hierarchy`  
+        • Columns: `circle_code`, `circle_name`, `hierarchy_level`
+      responses:
+        "200":
+          description: Successful fetch of Circles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    circle_code:
+                      type: string
+                      example: AP
+                    circle_name:
+                      type: string
+                      example: Andhra Pradesh Circle
+
+  /indexing/offices/circles/{circle_code}/hos:
+    get:
+      tags: [NBF Indexing]
+      summary: Get Head Offices for a Circle
+      description: >
+        Fetches Head Offices under the selected Circle.  
+        **Database Mapping:**  
+        • Table: `qaconfigadmin.office_hierarchy`  
+        • Columns: `ho_code`, `ho_name`, `circle_code`, `parent_code`
+      parameters:
+        - name: circle_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful fetch of Head Offices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    ho_code:
+                      type: string
+                      example: HYD01
+                    ho_name:
+                      type: string
+                      example: Hyderabad HO
+
+  /indexing/offices/hos/{ho_code}/pos:
+    get:
+      tags: [NBF Indexing]
+      summary: Get Post Offices for a Head Office
+      description: >
+        Fetches Post Offices under the selected Head Office.  
+        **Database Mapping:**  
+        • Table: `qaconfigadmin.office_hierarchy`  
+        • Columns: `po_code`, `po_name`, `ho_code`, `parent_code`
+      parameters:
+        - name: ho_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful fetch of Post Offices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    po_code:
+                      type: string
+                      example: HYD-SO-23
+                    po_name:
+                      type: string
+                      example: Hyderabad South Sub Office
+
+  /indexing/application:
+    post:
+      tags: [NBF Indexing]
+      summary: Create new application record
+      description: >
+        Inserts a new application and initiates workflow queueing.  
+        **Database Mapping:**  
+        • Table: `qanbfadmin.application` – Columns: `application_id`, `product_type`, `product_name`, `application_receipt_date`, `date_of_proposal`, `date_of_declaration`, `indexing_date`, `po_code`, `first_name`, `last_name`, `gender`, `issue_circle`, `issue_ho`, `issue_postoffice`, `sum_assured`, `premium_ceasing_age`, `premium_frequency`  
+        • Table: `qavpasadmin.alpha_service_request` – Columns: `sr_id`, `application_id`, `sr_type`, `status`, `created_by`, `created_date`  
+        • Table: `qavpasadmin.alpha_service_request_stage` – Columns: `stage_id`, `sr_id`, `queue_name`, `assigned_to`, `status`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, application_receipt_date, date_of_proposal, po_code, first_name, sum_assured, premium_frequency, date_of_declaration, date_of_indexing, gender, date_of_birth, issue_circle, issue_ho, issue_post_office, premium_ceasing_age]
+              properties:
+                product_id:
+                  type: integer
+                  example: 100
+                application_receipt_date:
+                  type: string
+                  format: date
+                  example: 2025-10-22
+                date_of_proposal:
+                  type: string
+                  format: date
+                  example: 2025-10-22
+                date_of_declaration:
+                  type: string
+                  format: date
+                  example: 2025-10-22
+                date_of_indexing:
+                  type: string
+                  format: date
+                  example: 2025-10-22
+                po_code:
+                  type: string
+                  example: HYD-SO-23
+                first_name:
+                  type: string
+                  example: Ramesh
+                last_name:
+                  type: string
+                  example: Kumar
+                gender:
+                  type: string
+                  enum: [M,F,O]
+                  example: M
+                date_of_birth:
+                  type: string 
+                  format: date
+                  example: 1997-10-22
+                issue_circle:
+                  type: string
+                  example: AP
+                issue_ho:
+                  type: string
+                  example: HYD01
+                issue_post_office:
+                  type: string
+                  example: HYD-SO-23
+                sum_assured:
+                  type: number
+                  example: 20000
+                premium_ceasing_age:
+                  type: integer
+                  example: 40
+                premium_frequency:
+                  type: string
+                  enum: [M, Q, H, Y]
+                  example: M
+      responses:
+        "201":
+          description: Application successfully created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  application_id:
+                    type: string
+                    example: APL20251022001
+                  
+        "400":
+          description: Missing or invalid data
+        "500":
+          description: Database or system error
+          
