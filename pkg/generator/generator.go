@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"crypto/md5"
 	"fmt"
 	"sort"
 	"strings"
@@ -14,31 +15,53 @@ type StructFile struct {
 	Content  string
 }
 
+// FieldInfo represents a field in a struct
+type FieldInfo struct {
+	Name        string
+	Type        string
+	JSONTag     string
+	Comment     string
+	IsRequired  bool
+	OriginalTag string
+}
+
+// StructDefinition holds struct information before code generation
+type StructDefinition struct {
+	Name        string
+	Description string
+	Fields      []FieldInfo
+	BaseStruct  string // Name of base struct if using embedding
+}
+
+// FieldGroup represents a group of common fields
+type FieldGroup struct {
+	Fields      []FieldInfo
+	Signature   string
+	StructNames []string
+}
+
 // GenerateStructs generates Go structs from OpenAPI spec
 func GenerateStructs(spec *openapi3.T, packageName string) ([]StructFile, error) {
 	var files []StructFile
 	generated := make(map[string]bool)
+	structDefs := make(map[string]*StructDefinition)
 
-	// Generate structs from schemas
+	// First pass: Collect all struct definitions
 	if spec.Components != nil && spec.Components.Schemas != nil {
 		for name, schemaRef := range spec.Components.Schemas {
 			if generated[name] {
 				continue
 			}
 
-			structCode := generateStruct(name, schemaRef.Value, spec, generated)
-			if structCode != "" {
-				file := StructFile{
-					FileName: toSnakeCase(name) + ".go",
-					Content:  buildFileContent(packageName, structCode),
-				}
-				files = append(files, file)
+			structDef := collectStructDefinition(name, schemaRef.Value, spec)
+			if structDef != nil {
+				structDefs[name] = structDef
 				generated[name] = true
 			}
 		}
 	}
 
-	// Generate structs from request/response bodies in paths
+	// Collect structs from request/response bodies in paths
 	if spec.Paths != nil {
 		for path, pathItem := range spec.Paths.Map() {
 			operations := []*openapi3.Operation{
@@ -60,13 +83,9 @@ func GenerateStructs(spec *openapi3.T, packageName string) ([]StructFile, error)
 						if strings.Contains(mediaType, "json") && content.Schema != nil {
 							name := generateNameFromPath(path, op.OperationID, "Request")
 							if !generated[name] {
-								structCode := generateStruct(name, content.Schema.Value, spec, generated)
-								if structCode != "" {
-									file := StructFile{
-										FileName: toSnakeCase(name) + ".go",
-										Content:  buildFileContent(packageName, structCode),
-									}
-									files = append(files, file)
+								structDef := collectStructDefinition(name, content.Schema.Value, spec)
+								if structDef != nil {
+									structDefs[name] = structDef
 									generated[name] = true
 								}
 							}
@@ -84,13 +103,9 @@ func GenerateStructs(spec *openapi3.T, packageName string) ([]StructFile, error)
 							if strings.Contains(mediaType, "json") && content.Schema != nil {
 								name := generateNameFromPath(path, op.OperationID, fmt.Sprintf("Response%s", statusCode))
 								if !generated[name] {
-									structCode := generateStruct(name, content.Schema.Value, spec, generated)
-									if structCode != "" {
-										file := StructFile{
-											FileName: toSnakeCase(name) + ".go",
-											Content:  buildFileContent(packageName, structCode),
-										}
-										files = append(files, file)
+									structDef := collectStructDefinition(name, content.Schema.Value, spec)
+									if structDef != nil {
+										structDefs[name] = structDef
 										generated[name] = true
 									}
 								}
@@ -102,23 +117,47 @@ func GenerateStructs(spec *openapi3.T, packageName string) ([]StructFile, error)
 		}
 	}
 
+	// Second pass: Find common field groups
+	baseStructs := findCommonFieldGroups(structDefs)
+
+	// Third pass: Generate code with base struct embedding
+	allStructs := make(map[string]string)
+
+	// Generate base structs first
+	for baseName, baseFields := range baseStructs {
+		structCode := generateStructCode(baseName, "", baseFields, "")
+		allStructs[baseName] = structCode
+	}
+
+	// Generate main structs with embedding
+	for name, structDef := range structDefs {
+		structCode := generateStructCode(name, structDef.Description, structDef.Fields, structDef.BaseStruct)
+		allStructs[name] = structCode
+	}
+
+	// Create files
+	for name, code := range allStructs {
+		file := StructFile{
+			FileName: toSnakeCase(name) + ".go",
+			Content:  buildFileContent(packageName, code),
+		}
+		files = append(files, file)
+	}
+
 	return files, nil
 }
 
-// generateStruct generates a Go struct from a schema
-func generateStruct(name string, schema *openapi3.Schema, spec *openapi3.T, generated map[string]bool) string {
-	if schema == nil {
-		return ""
+// collectStructDefinition collects struct field information
+func collectStructDefinition(name string, schema *openapi3.Schema, spec *openapi3.T) *StructDefinition {
+	if schema == nil || len(schema.Properties) == 0 {
+		return nil
 	}
 
-	var sb strings.Builder
-
-	// Add struct comment
-	if schema.Description != "" {
-		sb.WriteString(fmt.Sprintf("// %s %s\n", name, schema.Description))
+	structDef := &StructDefinition{
+		Name:        name,
+		Description: schema.Description,
+		Fields:      []FieldInfo{},
 	}
-
-	sb.WriteString(fmt.Sprintf("type %s struct {\n", toPascalCase(name)))
 
 	// Get all properties
 	var propNames []string
@@ -127,7 +166,7 @@ func generateStruct(name string, schema *openapi3.Schema, spec *openapi3.T, gene
 	}
 	sort.Strings(propNames)
 
-	// Generate fields
+	// Collect fields
 	for _, propName := range propNames {
 		propSchema := schema.Properties[propName]
 		if propSchema == nil || propSchema.Value == nil {
@@ -151,12 +190,166 @@ func generateStruct(name string, schema *openapi3.Schema, spec *openapi3.T, gene
 			jsonTag += ",omitempty"
 		}
 
-		// Add field comment
-		if propSchema.Value.Description != "" {
-			sb.WriteString(fmt.Sprintf("\t// %s\n", propSchema.Value.Description))
+		field := FieldInfo{
+			Name:        fieldName,
+			Type:        fieldType,
+			JSONTag:     jsonTag,
+			Comment:     propSchema.Value.Description,
+			IsRequired:  isRequired,
+			OriginalTag: propName,
 		}
 
-		sb.WriteString(fmt.Sprintf("\t%s %s `json:\"%s\"`\n", fieldName, fieldType, jsonTag))
+		structDef.Fields = append(structDef.Fields, field)
+	}
+
+	return structDef
+}
+
+// findCommonFieldGroups identifies common field patterns across structs
+func findCommonFieldGroups(structDefs map[string]*StructDefinition) map[string][]FieldInfo {
+	const minOccurrences = 3 // Minimum number of structs to extract base struct
+	const minFields = 2      // Minimum number of fields to be considered a pattern
+
+	fieldGroupMap := make(map[string]*FieldGroup)
+
+	// Analyze each struct for field patterns
+	for structName, structDef := range structDefs {
+		// Check various window sizes for field patterns
+		for windowSize := minFields; windowSize <= len(structDef.Fields); windowSize++ {
+			for i := 0; i <= len(structDef.Fields)-windowSize; i++ {
+				fieldWindow := structDef.Fields[i : i+windowSize]
+				signature := generateFieldSignature(fieldWindow)
+
+				if group, exists := fieldGroupMap[signature]; exists {
+					group.StructNames = append(group.StructNames, structName)
+				} else {
+					fieldGroupMap[signature] = &FieldGroup{
+						Fields:      fieldWindow,
+						Signature:   signature,
+						StructNames: []string{structName},
+					}
+				}
+			}
+		}
+	}
+
+	// Extract groups that meet the criteria
+	baseStructs := make(map[string][]FieldInfo)
+	usedStructs := make(map[string]bool)
+
+	// Sort by number of fields (descending) to prioritize larger patterns
+	var groups []*FieldGroup
+	for _, group := range fieldGroupMap {
+		if len(group.StructNames) >= minOccurrences && len(group.Fields) >= minFields {
+			groups = append(groups, group)
+		}
+	}
+
+	sort.Slice(groups, func(i, j int) bool {
+		return len(groups[i].Fields) > len(groups[j].Fields)
+	})
+
+	// Extract non-overlapping patterns
+	for _, group := range groups {
+		// Check if any struct in this group is already used
+		hasUsed := false
+		for _, structName := range group.StructNames {
+			if usedStructs[structName] {
+				hasUsed = true
+				break
+			}
+		}
+
+		if !hasUsed {
+			// Create a base struct name
+			baseName := fmt.Sprintf("Base%s", generateBaseStructName(group.Fields))
+			baseStructs[baseName] = group.Fields
+
+			// Update struct definitions to use this base struct
+			for _, structName := range group.StructNames {
+				if structDef, exists := structDefs[structName]; exists {
+					structDef.BaseStruct = baseName
+					structDef.Fields = removeCommonFields(structDef.Fields, group.Fields)
+					usedStructs[structName] = true
+				}
+			}
+		}
+	}
+
+	return baseStructs
+}
+
+// generateFieldSignature creates a unique signature for a field group
+func generateFieldSignature(fields []FieldInfo) string {
+	var parts []string
+	for _, field := range fields {
+		parts = append(parts, fmt.Sprintf("%s:%s:%s", field.OriginalTag, field.Type, field.JSONTag))
+	}
+	signature := strings.Join(parts, "|")
+	return fmt.Sprintf("%x", md5.Sum([]byte(signature)))
+}
+
+// generateBaseStructName creates a descriptive name for a base struct
+func generateBaseStructName(fields []FieldInfo) string {
+	if len(fields) == 0 {
+		return "Empty"
+	}
+
+	// Use first 2-3 field names to create a meaningful name
+	var names []string
+	for i := 0; i < len(fields) && i < 3; i++ {
+		names = append(names, fields[i].Name)
+	}
+
+	return strings.Join(names, "")
+}
+
+// removeCommonFields removes fields that match the common pattern
+func removeCommonFields(allFields, commonFields []FieldInfo) []FieldInfo {
+	var remaining []FieldInfo
+
+	// Create a signature map for common fields
+	commonSigs := make(map[string]bool)
+	for _, field := range commonFields {
+		sig := fmt.Sprintf("%s:%s:%s", field.OriginalTag, field.Type, field.JSONTag)
+		commonSigs[sig] = true
+	}
+
+	// Keep only fields that don't match common pattern
+	for _, field := range allFields {
+		sig := fmt.Sprintf("%s:%s:%s", field.OriginalTag, field.Type, field.JSONTag)
+		if !commonSigs[sig] {
+			remaining = append(remaining, field)
+		}
+	}
+
+	return remaining
+}
+
+// generateStructCode generates Go struct code from field definitions
+func generateStructCode(name, description string, fields []FieldInfo, baseStruct string) string {
+	var sb strings.Builder
+
+	// Add struct comment
+	if description != "" {
+		sb.WriteString(fmt.Sprintf("// %s %s\n", toPascalCase(name), description))
+	}
+
+	sb.WriteString(fmt.Sprintf("type %s struct {\n", toPascalCase(name)))
+
+	// Add base struct embedding if present
+	if baseStruct != "" {
+		sb.WriteString(fmt.Sprintf("\t%s\n\n", baseStruct))
+	}
+
+	// Generate fields
+	for _, field := range fields {
+		// Add field comment
+		if field.Comment != "" {
+			sb.WriteString(fmt.Sprintf("\t// %s\n", field.Comment))
+		}
+
+		sb.WriteString(fmt.Sprintf("\t%s %s `json:\"%s\"`\n", field.Name, field.Type, field.JSONTag))
 	}
 
 	sb.WriteString("}\n")
